@@ -20,6 +20,16 @@ Builds ImmortalWrt 24.10 / kernel 6.6 for a KONKA KOMI A31 upgraded to 512 MB RA
 - Enables ccache, LTO, mold, Cortex-A53 optimization, and optional clang ThinLTO/GCC 14 settings.
 - Uses the host LLVM/BPF toolchain from the build container for daed eBPF instead of building OpenWrt's LLVM toolchain.
 
+## mt_wifi SAEnguine mitigation
+
+The `mt7981-ax3000` defconfig enables `kmod-mt_wifi`. This builder pins the upstream source to `c7b9308b29a040cf6b17dffdbce83848107553d2`, where the driver package version is `7.6.6.1`. The upstream fix commit `hanwckf/immortalwrt-mt798x@07a9d298f2bba66b1e274bf4b8b1949d920ad8d1` adds an 847-line patch under `patches-7673`; the current 6.6 package build selects `patches` (or `patches-6.6` when present), so that directory name would not enter this build's patch series. Set `OPENWRT_COMMIT` to review a different upstream revision; the build rejects a tracked source tree whose commit does not match the pin. For an intentionally exported source tree without Git metadata, set `OPENWRT_COMMIT=` and rely on the package version plus patch-context checks.
+
+This project carries a reviewed port in `patches/mt_wifi/025-fix-saenguine.patch`. Before feeds and compilation, `scripts/stage-mt-wifi-saenguine-patch.sh` checks the exact driver package version, confirms the patch applies (or is already applied), rejects name collisions and source drift, and stages it in the package patch queue. Local builds and GitHub Actions use the same staging script; the build log records the OpenWrt source revision and patch SHA-256.
+
+The port applies all upstream hunks that map to this driver version, including WPS/RSN validation, all four identified weak random sources, EAPOL KeyAck direction checks, SAE instance lifecycle handling, PMF category validation, and bounds checks in the management-frame, GAS, WNM, RRM, OWE, and FT event paths. This branch lacks the upstream `comeback_pending_idx` routine, so that one hunk has no corresponding target and is omitted. The SAE disconnect cleanup helper is adapted to this branch's API and matches both station and BSSID. These checks do not change radio calibration, channel selection, transmit power, or rate tables; malformed frames are rejected before deeper processing.
+
+The patch is pinned to the bundled `mt_wifi` 7.6.6.1 source context. A change in source version or patch context stops the build so the port can be reviewed before producing a firmware image.
+
 The checked device currently reports:
 
 - board: `konka,komi-a31`
