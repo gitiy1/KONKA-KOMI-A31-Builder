@@ -48,6 +48,7 @@ env:
   TZ: Asia/Shanghai
   REPO_URL: https://github.com/padavanonly/immortalwrt-mt798x-6.6
   REPO_BRANCH: openwrt-24.10-6.6
+  OPENWRT_COMMIT: c7b9308b29a040cf6b17dffdbce83848107553d2
   OPENWRT_NAME: immortalwrt-24.10-6.6
   UPLOAD_TAG_NAME: konka_komi-a31
   OPTIMIZATION_LEVEL: ${{ inputs.OPTIMIZATION_LEVEL || 'full' }}
@@ -95,7 +96,10 @@ jobs:
       - name: Clone source code
         working-directory: /workdir
         run: |
-          git clone -b "$REPO_BRANCH" --single-branch --depth 1 "$REPO_URL" openwrt
+          git init openwrt
+          git -C openwrt remote add origin "$REPO_URL"
+          git -C openwrt fetch --depth 1 origin "$OPENWRT_COMMIT"
+          git -C openwrt checkout --detach FETCH_HEAD
           ln -sf /workdir/openwrt "$GITHUB_WORKSPACE/openwrt"
 
       - name: Cache ccache
@@ -111,6 +115,8 @@ jobs:
         run: |
           cp -f feeds.conf.default openwrt/feeds.conf.default
           scripts/apply-openwrt-patches.sh openwrt
+          scripts/stage-mt-wifi-saenguine-patch.sh openwrt
+          echo "OpenWrt source revision: $(git -C openwrt rev-parse --verify HEAD)"
           cd openwrt
           "$GITHUB_WORKSPACE/diy-part1.sh"
 
